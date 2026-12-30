@@ -46,10 +46,10 @@ fn find_dcraw() -> Option<PathBuf> {
     }
     // Common install locations
     let candidates = [
-        "C:\Magnet AXIOM\AXIOM Process\dcraw.exe",
-        "C:\Program Files\dcraw\dcraw.exe",
-        "C:\Program Files (x86)\dcraw\dcraw.exe",
-        "C:\dcraw\dcraw.exe",
+        r"C:\Magnet AXIOM\AXIOM Process\dcraw.exe",
+        r"C:\Program Files\dcraw\dcraw.exe",
+        r"C:\Program Files (x86)\dcraw\dcraw.exe",
+        r"C:\dcraw\dcraw.exe",
     ];
     for c in candidates {
         let p = PathBuf::from(c);
@@ -213,7 +213,7 @@ impl App {
                 .unwrap_or("raw")
                 .to_lowercase();
 
-            let files = match list_encrypted_files(&folder, ext) {
+            let files = match list_encrypted_files(&folder, &ext) {
                 Ok(f) => f,
                 Err(e) => {
                     let _ = tx.send(Msg::Finished(Err(e)));
@@ -369,7 +369,7 @@ impl eframe::App for App {
 }
 
 fn convert_to_tiff(input: &Path, output: &Path) -> Result<(), String> {
-    let dcraw = find_dcraw().ok_or_else(|| "dcraw not found. Install dcraw or place it in PATH / C:\Magnet AXIOM\AXIOM Process.".to_string())?;
+    let dcraw = find_dcraw().ok_or_else(|| r"dcraw not found. Install dcraw or place it in PATH / C:\Magnet AXIOM\AXIOM Process.".to_string())?;
     let out = std::process::Command::new(&dcraw)
         .arg("-T")
         .arg("-O")
