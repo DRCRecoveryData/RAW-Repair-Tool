@@ -371,6 +371,10 @@ impl eframe::App for App {
 fn convert_to_tiff(input: &Path, output: &Path) -> Result<(), String> {
     let dcraw = find_dcraw().ok_or_else(|| r"dcraw not found. Install dcraw or place it in PATH / C:\Magnet AXIOM\AXIOM Process.".to_string())?;
     let out = std::process::Command::new(&dcraw)
+        .arg("-w")
+        .arg("-q")
+        .arg("3")
+        .arg("-6")
         .arg("-T")
         .arg("-O")
         .arg(output)

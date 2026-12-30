@@ -190,11 +190,9 @@ The entire application lives in a single file, `rawrepair-gui.py`, organised int
 
 ## Known Limitations
 
-- The repair algorithms assume the corrupted file retains a valid JPEG/RGB data body; heavily truncated files may not be recoverable.
-- The ARW/NEF merge logic relies on `FF D9 00 00` trailer markers; RAW variants that use different end markers may need algorithm adjustments.
-- CR2 repair targets Canon's `FF D8 FF C4` marker sequence specifically.
-- TIFF conversion uses default `rawpy.postprocess()` parameters (no custom white balance, demosaic algorithm, or bit-depth control).
-- Only one reference file can be used per batch — all corrupted files must be from the same camera model and format.
+- Heavily truncated files (missing image body) may not be recoverable; only the header can be rebuilt.
+- Marker-based splice assumes the reference and corrupted files share the same camera model/firmware and shooting settings.
+- Batch processing uses a single reference file; all corrupted files must be the same format and from the same camera model.
 
 ---
 
