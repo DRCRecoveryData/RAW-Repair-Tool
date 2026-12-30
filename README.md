@@ -1,54 +1,50 @@
 # RAW Repair Tool
 
-A cross-platform desktop application for repairing corrupted RAW image files using a valid reference file. Built with Python and PyQt6.
+A cross-platform desktop application for repairing corrupted RAW image files using a valid reference file. Built with Rust and egui.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
-![PyQt6](https://img.shields.io/badge/PyQt6-6.x-green)
+![Rust](https://img.shields.io/badge/Rust-1.70%2B-orange)
+![egui](https://img.shields.io/badge/egui-0.29-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
 
 ## Overview
 
-**RAW Repair Tool** reconstructs damaged or partially overwritten RAW files by splicing a valid file header from a reference image with the still-intact data body of the corrupted file. It supports the two most common consumer RAW families:
+**RAW Repair Tool** reconstructs damaged or partially overwritten RAW files by splicing a valid file header from a reference image with the still-intact data body of the corrupted file. It supports the most common consumer RAW families:
 
 | Family | Extension | Camera brands |
 |--------|-----------|---------------|
 | Canon RAW 2 | `.CR2` | Canon |
-| Sony / Nikon RAW | `.ARW`, `.NEF` | Sony, Nikon |
+| Sony RAW | `.ARW` | Sony |
+| Nikon RAW | `.NEF` | Nikon |
+| Adobe DNG | `.DNG` | Various |
+| Olympus RAW | `.ORF` | Olympus |
+| Pentax RAW | `.PEF` | Pentax |
+| Panasonic RAW | `.RW2` | Panasonic |
+| Samsung RAW | `.SRW` | Samsung |
+| Fujifilm RAW | `.RAF` | Fujifilm |
 
 The tool auto-detects the target format from the reference file you select — no manual format switching required.
 
 ---
 
-## Screenshots
-
-<img width="1404" height="1360" alt="image" src="https://github.com/user-attachments/assets/af9ad0cf-2ea3-443d-9010-730a50cb40c7" />
-
 ## Features
 
-- **Automatic format detection** — reads the reference file extension to determine whether to apply CR2 or ARW/NEF repair logic.
+- **Automatic format detection** — reads the reference file extension to determine the repair algorithm.
 - **Batch processing** — repairs every encrypted file found in the selected folder in one run.
-- **Optional TIFF conversion** — repaired RAW files can be post-processed and exported as 16-bit TIFF via `rawpy` + `imageio`.
+- **Optional TIFF conversion** — repaired RAW files can be post-processed and exported as 16-bit TIFF via `dcraw` (camera white balance, high-quality interpolation).
 - **Live progress bar** — tracks how many files have been processed.
 - **Timestamped log console** — shows per-file success, failure, and TIFF conversion messages.
-- **Non-blocking worker thread** — the GUI stays responsive during long repair jobs.
 - **Cancel support** — abort a running batch at any time.
-- **Dark theme** — modern Fusion-style dark palette applied across the app and native dialogs.
 - **Cross-platform** — runs on Windows, macOS, and Linux.
 
 ---
 
 ## Requirements
 
-- **Python 3.10 or newer**
+- **Rust 1.70 or newer** (for building from source)
 - A valid, uncorrupted RAW file to use as the reference (same camera model and format as the corrupted files).
-
-Python dependencies are installed automatically via pip:
-
-- [`PyQt6`](https://pypi.org/project/PyQt6/) — GUI framework
-- [`rawpy`](https://pypi.org/project/rawpy/) — LibRaw wrapper for RAW decoding
-- [`imageio`](https://pypi.org/project/imageio/) — image writing (TIFF output)
+- **dcraw** (optional, for TIFF conversion) — place `dcraw`/`dcraw.exe` in `PATH`, or install Magnet AXIOM (which ships `dcraw.exe`).
 
 ---
 
@@ -59,65 +55,33 @@ Python dependencies are installed automatically via pip:
 ```bash
 git clone https://github.com/DRCRecoveryData/RAW-Repair-Tool.git
 cd RAW-Repair-Tool
+git checkout rust-port
 ```
 
-### 2. Create a virtual environment (recommended)
-
-Modern Linux distributions (Debian 12+, Ubuntu 23.04+, Fedora 38+) block system-wide `pip install` to protect the OS Python. You will see:
-
-```
-error: externally-managed-environment
-```
-
-The correct fix is a virtual environment, **not** `--break-system-packages`.
-
-**Linux / macOS**
+### 2. Build
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+cd rust
+cargo build --release
 ```
 
-**Windows (PowerShell)**
+The binary will be at `rust/target/release/raw-repair-tool.exe` (Windows) or `rust/target/release/raw-repair-tool`.
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-Your shell prompt should now show `(.venv)` at the start.
-
-> **Ubuntu note:** if `python3 -m venv` fails, install the venv support package first:
-> ```bash
-> sudo apt update && sudo apt install -y python3-full python3-venv
-> ```
-> On Python 3.14 specifically, `pip install rawpy` may attempt a source build. Install the LibRaw development headers first:
-> ```bash
-> sudo apt install -y build-essential libraw-dev
-> ```
-
-### 3. Install dependencies
+### 3. Run
 
 ```bash
-pip install --upgrade pip
-pip install PyQt6 rawpy imageio
-```
-
-### 4. Run the application
-
-```bash
-python rawrepair-gui.py
+cargo run --release
 ```
 
 ---
 
 ## Usage
 
-1. **Select the reference file** — click **Browse** next to *Reference File* and pick a valid, uncorrupted RAW file (`.CR2`, `.ARW`, or `.NEF`). The extension determines which repair algorithm runs.
-2. **Select the encrypted folder** — click **Browse** next to *Encrypted Folder* and pick the directory containing the corrupted files.
-3. **Enable TIFF conversion** *(optional)* — tick *Convert repaired files to TIFF*. A folder picker appears; choose where the TIFF files should be written.
+1. **Select the reference file** — click **Browse** next to *Reference File* and pick a valid, uncorrupted RAW file. The extension determines which repair algorithm runs.
+2. **Select the encrypted folder** — click **Browse** next to *Encrypted Folder* and pick the directory containing the corrupted files (named `*.ext.*`).
+3. **Enable TIFF conversion** *(optional)* — tick *Convert repaired files to TIFF* and choose an output folder.
 4. **Click Start Repair** — the worker thread begins processing every matching file in the folder.
-5. **Monitor progress** — the progress bar shows overall completion, and the log console prints per-file status with timestamps.
+5. **Monitor progress** — the progress bar shows overall completion, and the log console prints per-file status.
 6. **Collect results** — repaired files are written to a `Repaired/` subfolder inside the encrypted folder. If TIFF conversion was enabled, TIFFs are saved to the folder you selected.
 
 To abort a running job, click **Cancel**. The current file finishes, then the worker stops.
@@ -135,9 +99,9 @@ CR2 files are TIFF-based containers with a proprietary header block before the I
 3. Reads the corrupted file, keeps everything from the same marker onward (the intact image body).
 4. Concatenates: **reference header** + **corrupted body**.
 
-### ARW / NEF repair
+### ARW / NEF / other TIFF-based repair
 
-Sony ARW and Nikon NEF files are also TIFF-derived but use a different trailer layout. The repair logic:
+Sony ARW, Nikon NEF, and other TIFF-derived RAWs use a different trailer layout. The repair logic:
 
 1. Scans the reference file for the last `FF D9 00 00` marker and records its offset.
 2. Scans the corrupted file for the same marker and records its offset.
@@ -147,12 +111,10 @@ Sony ARW and Nikon NEF files are also TIFF-derived but use a different trailer l
 
 ### TIFF conversion
 
-After a successful repair, `rawpy` decodes the reconstructed RAW into an RGB array and `imageio` writes it as a TIFF:
+After a successful repair, `dcraw` decodes the reconstructed RAW into a 16-bit TIFF using camera white balance and high-quality interpolation:
 
-```python
-with rawpy.imread(repaired_path) as raw:
-    rgb = raw.postprocess()
-imageio.imsave(tiff_path, rgb)
+```bash
+dcraw -w -q 3 -6 -T -O output.tiff repaired.raw
 ```
 
 ---
@@ -162,29 +124,23 @@ imageio.imsave(tiff_path, rgb)
 ```
 RAW-Repair-Tool/
 ├── Images/
-│   ├── Screenshot from 2024-04-30 08-02-39.png
-│   └── Screenshot from 2024-04-30 08-03-16.png
-├── rawrepair-gui.py      # Main application (GUI + worker thread + repair logic)
+├── rust/
+│   ├── Cargo.toml
+│   └── src/
+│       └── main.rs       # Main application (egui GUI + repair logic)
 ├── README.md
-└── LICENSE               # (if present)
+└── LICENSE
 ```
-
-The entire application lives in a single file, `rawrepair-gui.py`, organised into three sections:
-
-| Section | Responsibility |
-|---------|----------------|
-| `FileRepairWorker` | `QThread` subclass that runs the repair loop off the GUI thread |
-| `PathRow` | Reusable widget: label + read-only path field + Browse button |
-| `FileRepairApp` | `QMainWindow` holding the layout, stylesheet, and callbacks |
 
 ---
 
 ## Technologies Used
 
-- **Python 3** — application language
-- **PyQt6** — GUI framework (widgets, signals/slots, threading)
-- **rawpy** — Python wrapper around LibRaw for RAW decoding
-- **imageio** — TIFF writing
+- **Rust** — application language
+- **egui / eframe** — immediate-mode GUI framework
+- **rfd** — native file dialogs
+- **walkdir** — recursive file traversal
+- **dcraw** — RAW decoding and TIFF conversion
 
 ---
 
@@ -205,12 +161,6 @@ Contributions, bug reports, and feature requests are welcome.
 3. Commit your changes with a clear message.
 4. Open a pull request describing what you changed and why.
 
-If you hit a repair failure on a specific camera model, please open an issue and include:
-- The camera make and model
-- The file extension
-- The log output from the app
-- (If possible) a small sample of the corrupted file and the reference file
-
 ---
 
 ## License
@@ -221,6 +171,5 @@ This project is provided as-is for personal and professional recovery use. See t
 
 ## Acknowledgements
 
-- [LibRaw](https://www.libraw.org/) — the underlying RAW decoding library behind `rawpy`
-- [rawpy](https://github.com/letmaik/rawpy) — Python bindings for LibRaw
-- The PyQt6 team — GUI framework
+- [LibRaw](https://www.libraw.org/) / `dcraw` — the underlying RAW decoding libraries
+- [egui](https://github.com/emilk/egui) — immediate-mode GUI framework for Rust
