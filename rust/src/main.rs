@@ -18,9 +18,8 @@ enum Format {
 fn detect_format(reference_path: &Path) -> Option<Format> {
     let ext = reference_path.extension()?.to_str()?.to_uppercase();
     match ext.as_str() {
-        "CR2" => Some(Format::CR2),
-        "ARW" => Some(Format::ARW),
-        "NEF" => Some(Format::NEF),
+        "CR2" | "CR3" => Some(Format::CR2),
+        "ARW" | "NEF" | "DNG" | "ORF" | "PEF" | "RW2" | "SRW" | "RAF" | "RAW" => Some(Format::ARW),
         _ => None,
     }
 }
@@ -33,6 +32,30 @@ fn rfind(data: &[u8], pattern: &[u8]) -> isize {
         .rposition(|w| w == pattern)
         .map(|p| p as isize)
         .unwrap_or(-1)
+}
+
+fn find_dcraw() -> Option<PathBuf> {
+    // Check PATH first
+    if let Some(paths) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&paths) {
+            for name in ["dcraw.exe", "dcraw"] {
+                let cand = dir.join(name);
+                if cand.is_file() { return Some(cand); }
+            }
+        }
+    }
+    // Common install locations
+    let candidates = [
+        "C:\Magnet AXIOM\AXIOM Process\dcraw.exe",
+        "C:\Program Files\dcraw\dcraw.exe",
+        "C:\Program Files (x86)\dcraw\dcraw.exe",
+        "C:\dcraw\dcraw.exe",
+    ];
+    for c in candidates {
+        let p = PathBuf::from(c);
+        if p.is_file() { return Some(p); }
+    }
+    None
 }
 
 fn raw_bounds(path: &Path) -> Result<(u64, u64), String> {
@@ -184,11 +207,11 @@ impl App {
                 }
             }
 
-            let ext = match fmt {
-                Format::CR2 => "cr2",
-                Format::ARW => "arw",
-                Format::NEF => "nef",
-            };
+            let ext = reference
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("raw")
+                .to_lowercase();
 
             let files = match list_encrypted_files(&folder, ext) {
                 Ok(f) => f,
@@ -346,15 +369,21 @@ impl eframe::App for App {
 }
 
 fn convert_to_tiff(input: &Path, output: &Path) -> Result<(), String> {
-    let img = image::open(input).map_err(|e| e.to_string())?;
-    let rgb = img.into_rgb8();
-    let dims = rgb.dimensions();
-    let mut inner = Vec::new();
-    let mut cursor = Cursor::new(&mut inner);
-    let encoder = image::codecs::tiff::TiffEncoder::new(&mut cursor);
-    encoder.encode(&rgb, dims.0, dims.1, image::ColorType::Rgb8.into()).map_err(|e| e.to_string())?;
-    let buf = cursor.into_inner();
-    std::fs::write(output, &buf).map_err(|e| e.to_string())?;
+    let dcraw = find_dcraw().ok_or_else(|| "dcraw not found. Install dcraw or place it in PATH / C:\Magnet AXIOM\AXIOM Process.".to_string())?;
+    let out = std::process::Command::new(&dcraw)
+        .arg("-T")
+        .arg("-O")
+        .arg(output)
+        .arg(input)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("dcraw failed: {}", stderr.trim()));
+    }
+    if !output.is_file() {
+        return Err("dcraw did not produce output file.".to_string());
+    }
     Ok(())
 }
 
